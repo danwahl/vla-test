@@ -4,11 +4,12 @@
 members = ["sim", "train", "rl", "hw"]
 
 [tool.uv.sources]
-# LaWAM landed after 0.6.1, so lerobot comes from a commit rather than a release. Pinned,
-# since `main` moves under us. One source at the root: the workspace shares a lockfile.
-lerobot = { git = "https://github.com/huggingface/lerobot", rev = "f5c9bc02137c331b009eccd44ece6f11b62187a8" }
-# The same index that revision of lerobot selects, named here so the CUDA build the lock
-# resolves to is this workspace's choice and survives a move to another revision.
+# A main commit past 0.7.0, the one the DM0.5 and G0.5 checkpoints here trained under.
+# Pinned, since `main` moves under us. One source at the root: the workspace shares a
+# lockfile.
+lerobot = { git = "https://github.com/huggingface/lerobot", rev = "e6ffde60312365c5452c46189a26872483943154" }
+# lerobot no longer selects a torch index, so the workspace names one, and the CUDA build
+# the lock resolves to stays this workspace's choice across lerobot revisions.
 torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
 
