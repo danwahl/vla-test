@@ -1,0 +1,45 @@
+# DM0.5 on the block-stack demonstrations, on the protocol `pi05_so101_lora_backbone.yaml`
+# sets: the same data, 20k steps at batch 4, r=32 LoRA on the language backbone, the action
+# head trained outright, vision frozen, no augmentation. What the checkpoint was pretrained
+# under stays its own: normalization, optimizer and chunk length. Stock lerobot-train runs
+# this file as it stands:
+#
+#   uv run lerobot-train --config_path=train/dm05_so101.yaml \
+#                        --output_dir=... --job_name=...
+
+policy:
+  path: lerobot/dm05_base
+  push_to_hub: false
+  # The checkpoint publishes `cpu`, which the policy would be built on and saved with.
+  device: cuda
+  # pi0.5's decay length. DM0.5's own cosine decays to a tenth of the peak.
+  scheduler_decay_steps: 20000
+
+dataset:
+  repo_id: drwahl/so101_block_stack_sim
+  root: /data/datasets/so101_block_stack_sim
+
+# LoRA the Gemma 3 backbone and train the action expert and its projections densely. The
+# expert's per-layer time modulators sit inside `action_expert`, so they train with it.
+peft:
+  method_type: LORA
+  r: 32
+  lora_alpha: 64
+  target_modules: '.*\.vlm\.model\.language_model\.layers\.\d+\.(self_attn\.[qkvo]_proj|mlp\.(gate|up|down)_proj)'
+  full_training_modules:
+    - action_expert
+    - action_in_proj
+    - action_out_proj
+    - time_mlp_in
+    - time_mlp_out
+
+# The base checkpoint declares no cameras, so it takes the dataset's in sorted key order:
+# `top`, then `wrist`.
+
+steps: 20000
+batch_size: 4
+save_freq: 10000
+
+trackio:
+  enable: true
+  project: vla-test

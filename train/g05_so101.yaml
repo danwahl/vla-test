@@ -1,0 +1,68 @@
+# G0.5 on the block-stack demonstrations, on the protocol `pi05_so101_lora_backbone.yaml`
+# sets: the same data, 20k steps at batch 4, r=32 LoRA on the language backbone, the action
+# head trained outright, vision frozen, no augmentation. The optimizer, chunk length and both
+# of the checkpoint's losses (ActionCodec tokens and flow) stay its own. So does lerobot's
+# default state dropout (`proprio_dropout_p: 0.2`), which leaves the `<state>` token out of a
+# fifth of training prompts so the policy cannot act on the arm state alone. Stock
+# lerobot-train runs this file as it stands:
+#
+#   uv run lerobot-train --config_path=train/g05_so101.yaml \
+#                        --output_dir=... --job_name=...
+
+policy:
+  path: lerobot/g05_base
+  push_to_hub: false
+  # Unlike every other recipe here, G0.5's own schedule holds the learning rate at its peak
+  # after 500 warmup steps, where the rest decay on a cosine to step 20k. Held at that.
+
+  # A robot the base checkpoint has not seen. The name is the prompt's `Embodiment:` text,
+  # and the joints are placed in the base layout from the dataset's joint names: the five
+  # arm joints on the right arm's control slots, the gripper on its gripper slot.
+  embodiment: so101
+  # The base slots are head, left wrist, right wrist. A single arm sits on the right.
+  camera_order: [observation.images.top, null, observation.images.wrist]
+  # One frame per camera, as the upstream fine-tunes use; the base reads six.
+  n_obs_steps: 1
+
+  # The plain System 1 prompt, task straight to actions. The chain of thought trains on
+  # annotated subtasks and boxes, which these demonstrations do not carry.
+  runtime_system: system1
+  predict_cot: false
+  # Empty, so the config rebuilds it for System 1; the base saves its chain-of-thought one.
+  prompt_template: ''
+
+  # Absolute targets on the dataset's q01/q99, which are the arm's travel, where the base
+  # trains arm deltas on statistics computed over the deltas. The stats.json every other
+  # policy here trains on describes absolute joints, and a window imposed on a checkpoint
+  # has cost a guest before, so this is the one departure: QUANTILES puts the joints on the
+  # travel the way the other policies see them. The frozen ActionCodec was pretrained on
+  # normalized deltas and now tokenizes these absolute targets for its loss.
+  use_relative_actions: false
+  use_stepwise_action_norm: false
+  # One value: under `path` a nested mapping becomes per-key flags the parser rejects.
+  normalization_mapping: '{"VISUAL": "IDENTITY", "STATE": "QUANTILES", "ACTION": "QUANTILES"}'
+
+dataset:
+  repo_id: drwahl/so101_block_stack_sim
+  root: /data/datasets/so101_block_stack_sim
+
+# LoRA the Qwen3.5 backbone's attention and MLP projections, in both its Gated DeltaNet and
+# its full-attention layers, and train the action expert and the state embedder densely. The
+# DeltaNet gates `in_proj_a` and `in_proj_b` are 16 wide, narrower than the rank, and stay
+# frozen.
+peft:
+  method_type: LORA
+  r: 32
+  lora_alpha: 64
+  target_modules: '.*\.vlm\.layers\.\d+\.(self_attn\.[qkvo]_proj|linear_attn\.(in_proj_qkv|in_proj_z|out_proj)|mlp\.(gate|up|down)_proj)'
+  full_training_modules:
+    - action_expert
+    - proprio_embedder
+
+steps: 20000
+batch_size: 4
+save_freq: 10000
+
+trackio:
+  enable: true
+  project: vla-test
