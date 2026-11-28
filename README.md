@@ -2,7 +2,7 @@
 
 An end-to-end example of training a vision-language-action policy on an [SO-101](https://github.com/TheRobotStudio/SO-ARM100): oracle, demonstration collection, fine-tuning, evaluation, reinforcement learning, hardware.
 
-The demonstrations and the trained checkpoints are on the Hub: [so101_block_stack_sim](https://huggingface.co/datasets/drwahl/so101_block_stack_sim), [so101_block_stack_hw](https://huggingface.co/datasets/drwahl/so101_block_stack_hw) and [so101_block_stack](https://huggingface.co/datasets/drwahl/so101_block_stack), [pi05_so101_block_stack_sim](https://huggingface.co/drwahl/pi05_so101_block_stack_sim) and [pi05_so101_block_stack](https://huggingface.co/drwahl/pi05_so101_block_stack), and the sim checkpoints of the four policies compared against pi0.5: [pi0_so101_block_stack_sim](https://huggingface.co/drwahl/pi0_so101_block_stack_sim), [smolvla_so101_block_stack_sim](https://huggingface.co/drwahl/smolvla_so101_block_stack_sim), [lawam_so101_block_stack_sim](https://huggingface.co/drwahl/lawam_so101_block_stack_sim), [vla_jepa_so101_block_stack_sim](https://huggingface.co/drwahl/vla_jepa_so101_block_stack_sim).
+The demonstrations and the trained checkpoints are on the Hub: [so101_block_stack_sim](https://huggingface.co/datasets/drwahl/so101_block_stack_sim), [so101_block_stack_hw](https://huggingface.co/datasets/drwahl/so101_block_stack_hw) and [so101_block_stack](https://huggingface.co/datasets/drwahl/so101_block_stack), [pi05_so101_block_stack_sim](https://huggingface.co/drwahl/pi05_so101_block_stack_sim) and [pi05_so101_block_stack](https://huggingface.co/drwahl/pi05_so101_block_stack), and the sim checkpoints of the six policies compared against pi0.5: [pi0_so101_block_stack_sim](https://huggingface.co/drwahl/pi0_so101_block_stack_sim), [smolvla_so101_block_stack_sim](https://huggingface.co/drwahl/smolvla_so101_block_stack_sim), [lawam_so101_block_stack_sim](https://huggingface.co/drwahl/lawam_so101_block_stack_sim), [vla_jepa_so101_block_stack_sim](https://huggingface.co/drwahl/vla_jepa_so101_block_stack_sim), [dm05_so101_block_stack_sim](https://huggingface.co/drwahl/dm05_so101_block_stack_sim), [g05_so101_block_stack_sim](https://huggingface.co/drwahl/g05_so101_block_stack_sim).
 
 ## Sim
 
@@ -69,14 +69,16 @@ uv run python sim/scripts/eval.py \
 
 `sim/scripts/eval.py` takes a checkpoint of any policy the repo trains, dispatching on what the checkpoint carries: a policy with no stitching of its own is asked for a chunk and executes it, at the horizon `--horizon` sets or its own `n_action_steps`, and `--blend N` eases each chunk onto the previous one over its first N steps, which is the seam stitching would otherwise remove.
 
-`train/` holds a recipe for each of pi0.5, pi0, SmolVLA, LaWAM and VLA-JEPA on one protocol: the same demonstrations, 20k steps at batch 4, r=32 LoRA on the language backbone, the action head trained outright and vision frozen. Normalization, learning rate and chunk length stay each checkpoint's own. Each policy is scored at the horizon, and with or without stitching, that stacks most on one seed of the held-out layouts, then on three fresh seeds:
+`train/` holds a recipe for each of pi0.5, pi0, SmolVLA, LaWAM, VLA-JEPA, DM0.5 and G0.5 on one protocol: the same demonstrations, 20k steps at batch 4, r=32 LoRA on the language backbone, the action head trained outright and vision frozen. Normalization, learning rate and chunk length stay each checkpoint's own, with one exception: G0.5's base trains on joint deltas, and it trains here on absolute joints normalized to the arm's travel, as the others see them. G0.5 also keeps its own constant learning rate after warmup and its 20% state dropout. Each policy is scored at the horizon, and with or without stitching, that stacks most on one seed of the held-out layouts, then on three fresh seeds:
 
 | Policy | Executes | Stacked of 150 | Lifted |
 |---|---|---|---|
 | pi0.5 | 10 steps, stitched | 138.0 | 147.7 |
 | pi0 | 10 steps | 114.7 | 132.7 |
 | LaWAM | 10 steps | 110.7 | 123.3 |
+| DM0.5 | 25 steps | 106.3 | 137.0 |
 | VLA-JEPA | 7 steps, its whole chunk | 91.7 | 105.7 |
+| G0.5 | 32 steps, its whole chunk | 91.3 | 126.7 |
 | SmolVLA | 50 steps, its whole chunk | 0.3 | 11.3 |
 
 Unstitched at 10 steps, pi0.5 stacks 122.7, so stitching is 15 layouts of its lead. Each policy's own chunk length costs it: executed whole, pi0.5 stacks 80.0 and pi0 48.7. SmolVLA predicts the demonstrations' actions on their own frames as closely as the others do, and does not recover from its own errors once it drives the arm.
