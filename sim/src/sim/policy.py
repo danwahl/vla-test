@@ -181,8 +181,9 @@ def load_policy(checkpoint, metadata, horizon, device, rtc=True, int8=False,
                     if isinstance(step, RenameObservationsProcessorStep))
     policy = make_policy(cfg=config, ds_meta=metadata, rename_map=renaming.rename_map)
     # A checkpoint saved with its adapter comes back wrapped, which puts the module holding
-    # the backbone a level deeper than one saved without.
-    inner = policy.model
+    # the backbone a level deeper than one saved without, and a policy with no `.model` is
+    # its own.
+    inner = getattr(policy, "model", policy)
     model = inner if hasattr(inner, "paligemma_with_expert") else getattr(inner, "model", inner)
     backbone = getattr(model, "paligemma_with_expert", None)
     if backbone is not None:

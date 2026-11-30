@@ -48,7 +48,8 @@ def observation(obs, tasks, time_axis=False):
 
 
 def rollout(env, policy, preprocessor, postprocessor, layouts, horizon, steps,
-            frames=None, smoothing=True, time_axis=False, blending=0, anchor="velocity"):
+            frames=None, smoothing=True, time_axis=False, blending=0, anchor="velocity",
+            prefix=0):
     """Drive a batch of layouts for ``steps``, replanning every ``horizon``.
 
     A stack is scored the first step it holds, since the arm carries on moving afterwards.
@@ -77,7 +78,12 @@ def rollout(env, policy, preprocessor, postprocessor, layouts, horizon, steps,
 
     # A policy that does not stitch is asked for a chunk and nothing else; it has no tail
     # to guide the next one onto.
-    stitching = policy.supports_rtc()
+    stitching = policy.supports_rtc() and policy.name != "nat_vla"
+    # NAT VLA stitches through its tokens instead: the next chunk opens with the tokens of
+    # the previous chunk's next ``prefix`` steps and goes on from the new frame. Its shortest
+    # prefix is 8 steps, so the arm runs that much of the old plan after each replan, where
+    # RTC acts on the new frame from the first step.
+    tokens = prefix > 0
     leftover, latencies, sent = None, [], []
     # The two steps the arm was last driven through, which say where it was heading.
     tail = None
@@ -87,16 +93,28 @@ def rollout(env, policy, preprocessor, postprocessor, layouts, horizon, steps,
         take = min(horizon, steps - done)
         began = time.perf_counter()
         batch = preprocessor(observation(obs, tasks, time_axis))
-        chunk = (policy.predict_action_chunk(batch, prev_chunk_left_over=leftover,
-                                             inference_delay=0, execution_horizon=horizon)
-                 if stitching else policy.predict_action_chunk(batch))
+        if tokens:
+            chunk = policy.predict_action_chunk(batch, prev_chunk_left_over=leftover,
+                                                inference_delay=prefix)
+        elif stitching:
+            chunk = policy.predict_action_chunk(batch, prev_chunk_left_over=leftover,
+                                                inference_delay=0, execution_horizon=horizon)
+        else:
+            chunk = policy.predict_action_chunk(batch)
         # The call queues work and returns, so the clock has to wait for the device.
         torch.cuda.synchronize()
         latencies.append(time.perf_counter() - began)
-        # The next chunk is guided onto this one as the policy wrote it, so smoothing
-        # changes what the arm is told and not what the model is asked to agree with.
-        leftover = chunk[:, horizon:] if stitching else None
-        commands = postprocessor(chunk)
+        if tokens and leftover is not None:
+            # The prefix comes back through the tokenizer, which is lossy; the arm runs the
+            # previous chunk's own steps there, as lerobot's `select_action` does.
+            chunk[:, :prefix] = leftover[:, :prefix]
+        # The next chunk is guided onto this one, or opens with its tokens, as the policy
+        # wrote it, so smoothing changes what the arm is told and not what the model is
+        # asked to agree with.
+        leftover = chunk[:, horizon:] if stitching or tokens else None
+        # A policy that runs in bfloat16 hands its chunk back in it, and the postprocessor
+        # unnormalizes in the dtype it is given, which would round every command to bfloat16.
+        commands = postprocessor(chunk.float())
         if smoothing:
             commands = smooth(commands)
         # After smoothing, since this is a fix to what reaches the arm rather than to the
@@ -183,15 +201,25 @@ def main():
         args.checkpoint, LeRobotDatasetMetadata(args.repo_id, root=args.dataset),
         args.horizon or 20, env.device.type, rtc=not args.no_rtc, int8=args.int8,
         denoise_steps=args.denoise_steps, clip=args.clip)
+    # NAT VLA stitches through its tokens, opening each chunk with the shortest token prefix
+    # of the old one; it has no guided denoising, so `--no-rtc` leaves it unstitched.
+    nat = policy.name == "nat_vla"
+    prefix = min(policy.action_tokenizer.prefix_token_counts) if nat and not args.no_rtc else 0
+    stitches = (policy.supports_rtc() and not nat) or prefix > 0
     # Without stitching there is no tail to guide the next chunk onto, so a shorter horizon
     # simply discards the rest of the chunk and replans. That is what a policy's own
     # `n_action_steps` does to its `chunk_size`, and `--horizon` sets it for a run.
-    horizon = args.horizon or (20 if policy.supports_rtc() else policy.config.n_action_steps)
+    horizon = args.horizon or (20 if stitches else policy.config.n_action_steps)
     # A policy without stitching hands back `n_action_steps` and no more, so a longer
     # horizon would execute steps the chunk does not hold.
-    if not policy.supports_rtc() and horizon > policy.config.n_action_steps:
+    if not stitches and horizon > policy.config.n_action_steps:
         raise SystemExit(f"--horizon {horizon} is longer than the {policy.config.n_action_steps} "
                          f"steps this policy writes a chunk of")
+    # The leftover has to hold the next chunk's prefix, and the chunk has to execute past
+    # its own prefix, which is the old plan, or the policy's new plans never reach the arm.
+    if prefix and not prefix < horizon <= policy.config.chunk_size - prefix:
+        raise SystemExit(f"--horizon {horizon} must lie in ({prefix}, "
+                         f"{policy.config.chunk_size - prefix}] to stitch NAT VLA's chunks")
     # A policy that reads image history says so here; a policy that reads one frame
     # leaves it unset, and the two already scored are both of the second kind.
     time_axis = getattr(policy.config, "image_observation_delta_indices", None) is not None
@@ -205,7 +233,7 @@ def main():
         frames = [] if args.video else None
         stacked, lifted, timings, commands = rollout(
             env, policy, preprocessor, postprocessor, padded, horizon, steps, frames,
-            not args.no_smooth, time_axis, args.blend, args.anchor)
+            not args.no_smooth, time_axis, args.blend, args.anchor, prefix)
         results += [{**item, "stacked": bool(stacked[i]), "lifted": bool(lifted[i])}
                     for i, item in enumerate(batch)]
         latencies += timings
