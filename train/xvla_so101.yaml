@@ -1,0 +1,48 @@
+# X-VLA on the block-stack demonstrations, on the protocol `pi05_so101_lora_backbone.yaml`
+# sets: the same data, 20k steps at batch 4, r=32 LoRA on the language backbone, the action
+# head trained outright, vision frozen, no augmentation. What the checkpoint was pretrained
+# under stays its own: normalization, optimizer and chunk length. Its optimizer runs every
+# parameter under `vlm`, the LoRA included, at a tenth of the learning rate. Stock
+# lerobot-train runs this file as it stands:
+#
+#   uv run lerobot-train --config_path=train/xvla_so101.yaml \
+#                        --output_dir=... --job_name=...
+
+policy:
+  path: lerobot/xvla-base
+  push_to_hub: false
+  # The upstream fine-tuning recipe trains in bfloat16; the base builds in float32.
+  dtype: bfloat16
+  # Joint targets padded to the base's 20 action columns, with the loss on the 6 real ones.
+  action_mode: auto
+  # pi0.5's decay length. X-VLA's own cosine decays over 30k steps.
+  scheduler_decay_steps: 20000
+  # The soft prompt is domain 0 (Bridge, a single arm), lerobot's default for fine-tuning.
+
+# The base reads three views; the third is padded and masked out.
+rename_map:
+  observation.images.top: observation.images.image
+  observation.images.wrist: observation.images.image2
+
+dataset:
+  repo_id: drwahl/so101_block_stack_sim
+  root: /data/datasets/so101_block_stack_sim
+
+# LoRA the Florence-2 language encoder and train the policy transformer outright, which
+# holds the soft prompts and the action encoder and decoder. The DaViT vision tower stays
+# frozen.
+peft:
+  method_type: LORA
+  r: 32
+  lora_alpha: 64
+  target_modules: '.*\.vlm\.language_model\.encoder\.layers\.\d+\.(self_attn\.([qkv]|out)_proj|fc[12])'
+  full_training_modules:
+    - model.transformer
+
+steps: 20000
+batch_size: 4
+save_freq: 10000
+
+trackio:
+  enable: true
+  project: vla-test

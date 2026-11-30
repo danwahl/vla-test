@@ -1,0 +1,41 @@
+# NAT VLA on the block-stack demonstrations, on the protocol `pi05_so101_lora_backbone.yaml`
+# sets: the same data, 20k steps at batch 4, r=32 LoRA on the language backbone, the action
+# head trained outright, vision frozen, no augmentation. What the checkpoint was pretrained
+# under stays its own: normalization (min-max actions, which its tokenizer requires),
+# optimizer and chunk length. Stock lerobot-train runs this file as it stands:
+#
+#   uv run lerobot-train --config_path=train/nat_vla_so101.yaml \
+#                        --output_dir=... --job_name=...
+
+policy:
+  path: ahad-j/nat-vla-450m
+  push_to_hub: false
+  # The prompt's description of the robot and what its actions are.
+  setup: single so101 robotic arm
+  control_mode: absolute joint positions
+  # pi0.5's decay length. NAT VLA's own cosine decays over 50k steps.
+  scheduler_decay_steps: 20000
+
+dataset:
+  repo_id: drwahl/so101_block_stack_sim
+  root: /data/datasets/so101_block_stack_sim
+
+# Actions are tokens appended to the VLM's vocabulary, so the action head is lm_head, which the
+# checkpoint ties to the input embeddings. LoRA the LFM2 backbone's convolution, attention
+# and feed-forward projections and train lm_head outright; the trained copy unties it, and
+# the prompt and the action tokens fed back in read the pretrained embeddings.
+peft:
+  method_type: LORA
+  r: 32
+  lora_alpha: 64
+  target_modules: '.*\.language_model\.layers\.\d+\.(conv\.(in|out)_proj|self_attn\.([qkv]|out)_proj|feed_forward\.w[123])'
+  full_training_modules:
+    - lm_head
+
+steps: 20000
+batch_size: 4
+save_freq: 10000
+
+trackio:
+  enable: true
+  project: vla-test
