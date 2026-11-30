@@ -12,7 +12,7 @@ dependencies = [
     "torchvision==0.26.0",
     "numpy>=2.0,<2.3",
     "gymnasium>=1.0,<2",
-    "lerobot[dataset,smolvla,vla_jepa,lawam,dm05,g05]>=0.7.0",
+    "lerobot[dataset,smolvla,vla_jepa,lawam,dm05,g05,nat_vla,xvla,wall_oss_05]>=0.7.0",
     # G0.5's Gated DeltaNet layers fall back to a slow PyTorch kernel without it.
     "flash-linear-attention",
     # Bump with torch: a torchao release is built for one minor version of it.

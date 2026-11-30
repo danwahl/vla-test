@@ -972,7 +972,7 @@ wheels = [
 [[package]]
 name = "lerobot"
 version = "0.7.1"
-source = { git = "https://github.com/huggingface/lerobot?rev=e6ffde60312365c5452c46189a26872483943154#e6ffde60312365c5452c46189a26872483943154" }
+source = { git = "https://github.com/huggingface/lerobot?rev=712d75a8ae62b1ddb9219992ad10c118241eb13a#712d75a8ae62b1ddb9219992ad10c118241eb13a" }
 dependencies = [
     { name = "cmake" },
     { name = "draccus" },
@@ -1020,6 +1020,9 @@ lawam = [
     { name = "diffusers" },
     { name = "transformers" },
 ]
+nat-vla = [
+    { name = "transformers" },
+]
 peft = [
     { name = "peft" },
     { name = "transformers" },
@@ -1050,6 +1053,12 @@ training = [
 vla-jepa = [
     { name = "diffusers" },
     { name = "qwen-vl-utils" },
+    { name = "transformers" },
+]
+wall-oss-05 = [
+    { name = "transformers" },
+]
+xvla = [
     { name = "transformers" },
 ]
 
@@ -2553,7 +2562,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "lerobot", extras = ["feetech", "pi", "peft"], git = "https://github.com/huggingface/lerobot?rev=e6ffde60312365c5452c46189a26872483943154" },
+    { name = "lerobot", extras = ["feetech", "pi", "peft"], git = "https://github.com/huggingface/lerobot?rev=712d75a8ae62b1ddb9219992ad10c118241eb13a" },
     { name = "vla-test-sim", editable = "sim" },
 ]
 
@@ -2581,7 +2590,7 @@ source = { editable = "sim" }
 dependencies = [
     { name = "flash-linear-attention" },
     { name = "gymnasium" },
-    { name = "lerobot", extra = ["dataset", "dm05", "g05", "lawam", "smolvla", "vla-jepa"] },
+    { name = "lerobot", extra = ["dataset", "dm05", "g05", "lawam", "nat-vla", "smolvla", "vla-jepa", "wall-oss-05", "xvla"] },
     { name = "mani-skill" },
     { name = "numpy" },
     { name = "sapien" },
@@ -2596,7 +2605,7 @@ dependencies = [
 requires-dist = [
     { name = "flash-linear-attention" },
     { name = "gymnasium", specifier = ">=1.0,<2" },
-    { name = "lerobot", extras = ["dataset", "smolvla", "vla-jepa", "lawam", "dm05", "g05"], git = "https://github.com/huggingface/lerobot?rev=e6ffde60312365c5452c46189a26872483943154" },
+    { name = "lerobot", extras = ["dataset", "smolvla", "vla-jepa", "lawam", "dm05", "g05", "nat-vla", "xvla", "wall-oss-05"], git = "https://github.com/huggingface/lerobot?rev=712d75a8ae62b1ddb9219992ad10c118241eb13a" },
     { name = "mani-skill", specifier = "==3.0.1" },
     { name = "numpy", specifier = ">=2.0,<2.3" },
     { name = "sapien", specifier = "==3.0.3" },
@@ -2613,13 +2622,13 @@ version = "0.1.0"
 source = { virtual = "train" }
 dependencies = [
     { name = "flash-linear-attention" },
-    { name = "lerobot", extra = ["dm05", "g05", "lawam", "peft", "pi", "smolvla", "training", "vla-jepa"] },
+    { name = "lerobot", extra = ["dm05", "g05", "lawam", "nat-vla", "peft", "pi", "smolvla", "training", "vla-jepa", "wall-oss-05", "xvla"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "flash-linear-attention" },
-    { name = "lerobot", extras = ["pi", "peft", "training", "smolvla", "vla-jepa", "lawam", "dm05", "g05"], git = "https://github.com/huggingface/lerobot?rev=e6ffde60312365c5452c46189a26872483943154" },
+    { name = "lerobot", extras = ["pi", "peft", "training", "smolvla", "vla-jepa", "lawam", "dm05", "g05", "nat-vla", "xvla", "wall-oss-05"], git = "https://github.com/huggingface/lerobot?rev=712d75a8ae62b1ddb9219992ad10c118241eb13a" },
 ]
 
 [[package]]

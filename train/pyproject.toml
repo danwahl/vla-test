@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "VLA fine-tuning on the SO-101 block-stack demonstrations."
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "lerobot[pi,peft,training,smolvla,vla_jepa,lawam,dm05,g05]>=0.7.0",
+    "lerobot[pi,peft,training,smolvla,vla_jepa,lawam,dm05,g05,nat_vla,xvla,wall_oss_05]>=0.7.0",
     # G0.5's Gated DeltaNet layers fall back to a slow PyTorch kernel without it.
     "flash-linear-attention",
 ]
